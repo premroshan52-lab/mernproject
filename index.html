@@ -1,0 +1,30 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Button Click Event</title>
+</head>
+<body>
+    <h3>Prem</h3>
+    <h4 id="h4"></h4>
+    <h5 id="h5"></h5>
+    <button id="myButton">Click Me</button>
+    <button id="myButton1">Double Click Me</button>
+    <script>
+        const button = document.getElementById("myButton")
+        button.addEventListener("click", () => {
+            alert("Button Clicked Successfully!")
+            document.getElementById("h4").innerHTML = "button execute";
+            document.getElementById("h4").style.color = "red"
+        })
+        const button2 = document.getElementById("myButton1")
+        button2.addEventListener("dblclick", () => {
+            alert("Double Clicked Successfully!")
+            document.getElementById("h5").innerHTML = "button execute"
+            document.getElementById("h5").style.color = "blue"
+        })
+    </script>
+</body>
+</html>
