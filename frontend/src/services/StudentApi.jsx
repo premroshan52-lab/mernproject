@@ -1,56 +1,78 @@
 import axios from "axios";
 
-const API_URL = `${import.meta.env.VITE_API_URL}/api/students`;
+const API_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5001"}/api/students`;
 
 const api = axios.create({
-    baseURL: API_URL,
     withCredentials: true
 });
 
-// Get all students
+// Register student - Public
+export const registerStudent = async (student) => {
+    const response = await api.post(
+        `${API_URL}/register`,
+        student
+    );
+
+    return response.data;
+};
+// Login student - Public
+export const loginStudent = async (data) => {
+    const response = await api.post(`${API_URL}/login`, data);
+    return response.data;
+};
+
+// Get all students - Admin and User
 export const getAllStudents = async () => {
     const response = await api.get(API_URL);
     return response.data;
 };
 
-// Register student
+// Create student - Admin only
 export const createStudent = async (student) => {
-    const response = await api.post(API_URL, student, { withCredentials: true });
+    const response = await api.post(API_URL, student);
     return response.data;
 };
 
-// Get student by ID
+// Get student by ID - Admin and User
 export const getStudentById = async (id) => {
-    const response = await api.get(`${API_URL}/${id}`, { withCredentials: true });
+    const response = await api.get(`${API_URL}/${id}`);
     return response.data;
 };
 
-// Update student
+// Update student - Admin only
 export const updateStudentById = async (id, student) => {
-    const response = await api.put(`${API_URL}/${id}`, student, { withCredentials: true });
+    const response = await api.put(`${API_URL}/${id}`, student);
     return response.data;
 };
 
-// Delete student
+// Delete student - Admin only
 export const deleteStudentById = async (id) => {
-    const response = await api.delete(`${API_URL}/${id}`, { withCredentials: true });
-    return response.data;
-};
-
-// Login student
-export const loginStudent = async (data) => {
-    const response = await api.post(`${API_URL}/login`, data, { withCredentials: true });
+    const response = await api.delete(`${API_URL}/${id}`);
     return response.data;
 };
 
 // Get profile
 export const getProfile = async () => {
-    const response = await api.get(`${API_URL}/profile`, { withCredentials: true });
+    const response = await api.get(`${API_URL}/profile`);
     return response.data;
 };
 
 // Logout student
 export const logoutStudent = async () => {
-    const response = await api.post(`${API_URL}/logout`, {}, { withCredentials: true });
+    const response = await api.post(`${API_URL}/logout`, {});
     return response.data;
 };
+
+// Admin testing
+export const checkAdmin = async () => {
+    const response = await api.get(`${API_URL}/admin`);
+    return response.data;
+};
+
+// Normal user testing
+export const checkUser = async () => {
+    const response = await api.get(`${API_URL}/user`);
+    return response.data;
+};
+
+export default api;

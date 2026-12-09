@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createStudent } from "../services/StudentApi.jsx";
+import { registerStudent } from "../services/StudentApi.jsx";
 import { Button } from "../components/ui/button";
 
 function Register() {
@@ -13,6 +13,8 @@ function Register() {
     });
 
     const [message, setMessage] = useState("");
+    const [success, setSuccess] = useState(false);
+    const [loading, setLoading] = useState(false);
 
     // Handle input changes
     const handleChange = (e) => {
@@ -26,13 +28,26 @@ function Register() {
     const handleSubmit = async (e) => {
         e.preventDefault();
 
+        setLoading(true);
+        setMessage("");
+        setSuccess(false);
+
         try {
-            const response = await createStudent(form);
 
-            console.log("Student registered:", response);
+            const response = await registerStudent({
+                ...form,
+                age: Number(form.age)
+            });
 
-            setMessage("Student registered successfully!");
+            console.log("Registration successful!");
 
+            setSuccess(true);
+
+            setMessage(
+                response.message || "Registration successful!"
+            );
+
+            // Clear form
             setForm({
                 name: "",
                 email: "",
@@ -42,11 +57,20 @@ function Register() {
             });
 
         } catch (error) {
+
             console.error("Registration error:", error);
 
+            setSuccess(false);
+
             setMessage(
-                error.response?.data?.message || "Registration failed!"
+                error.response?.data?.message ||
+                "Registration failed!"
             );
+
+        } finally {
+
+            setLoading(false);
+
         }
     };
 
@@ -111,14 +135,24 @@ function Register() {
                         required
                     />
 
-                    <Button type="submit" className="w-full">
-                        Register
+                    <Button
+                        type="submit"
+                        className="w-full"
+                        disabled={loading}
+                    >
+                        {loading ? "Registering..." : "Register"}
                     </Button>
 
                 </form>
 
                 {message && (
-                    <p className="text-center mt-4 text-green-600">
+                    <p
+                        className={`text-center mt-4 ${
+                            success
+                                ? "text-green-600"
+                                : "text-red-600"
+                        }`}
+                    >
                         {message}
                     </p>
                 )}
