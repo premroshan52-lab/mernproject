@@ -1,15 +1,21 @@
+
 name: PulseWorks AI CI
 
 on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
       - main
 
 jobs:
-  # 1. Frontend build
+
+  # =====================================
+  # 1. FRONTEND BUILD
+  # =====================================
+
   frontend-build:
     name: Frontend Build
     runs-on: ubuntu-latest
@@ -20,10 +26,10 @@ jobs:
 
     steps:
       - name: Get project code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -36,9 +42,13 @@ jobs:
         run: npm run build
         env:
           VITE_API_URL: https://pulsework-ai-backend.onrender.com
-          VITE_SOCKET_URL: https://pulsework-ai-backend.onrender.com/
+          VITE_SOCKET_URL: https://pulsework-ai-backend.onrender.com
 
-  # 2. Backend tests
+
+  # =====================================
+  # 2. BACKEND TESTS
+  # =====================================
+
   backend-test:
     name: Backend Tests
     runs-on: ubuntu-latest
@@ -51,10 +61,10 @@ jobs:
 
     steps:
       - name: Get project code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -66,11 +76,18 @@ jobs:
       - name: Run backend tests
         run: npm test
         env:
+          NODE_ENV: test
+          PORT: 5001
           MONGO_URI: ${{ secrets.MONGO_URI }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
-          NODE_ENV: test
+          TEST_EMAIL: ${{ secrets.TEST_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.TEST_PASSWORD }}
 
-  # 3. Snyk security scan
+
+  # =====================================
+  # 3. SNYK SECURITY SCAN
+  # =====================================
+
   snyk-security:
     name: Snyk Security Scan
     runs-on: ubuntu-latest
@@ -79,17 +96,18 @@ jobs:
 
     steps:
       - name: Get project code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           node-version: 22
 
       - name: Install Snyk
         run: npm install -g snyk
 
-      # Install and scan frontend
+      # Frontend security scan
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -100,7 +118,8 @@ jobs:
         env:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
 
-      # Install and scan backend
+      # Backend security scan
+
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
