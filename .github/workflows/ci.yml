@@ -1,12 +1,14 @@
+
 name: StudentManagement CI
 
 on:
   push:
     branches:
       - main
+
   pull_request:
     branches:
-      - main  
+      - main
 
 jobs:
   frontend-build:
@@ -17,24 +19,22 @@ jobs:
       run:
         working-directory: ./frontend
 
-frontend-build:
-  steps:
-    - name: Get Projet Code
-      uses: actions/checkout@v4
+    steps:
+      - name: Get Project Code
+        uses: actions/checkout@v4
 
-    - name: Setup Node.js
-      uses: actions/setup-node@v4 
-      with:
-        node-version: 22
-        cache: npm 
-        cache-dependency-path: ./frontend/package-lock.json
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ./frontend/package-lock.json
 
-    - name: Install frontend dependencies
-      run: npm ci
+      - name: Install frontend dependencies
+        run: npm ci
 
-    - name: Build frontend
-      run: npm run build  
-      env:
-        VITE_API_URL:https://pulsework-ai-backend.onrender.com
-        VITE_SOCKET_URL: https://pulsework-ai-backend.onrender.com/
-  
+      - name: Build frontend
+        run: npm run build
+        env:
+          VITE_API_URL: https://pulsework-ai-backend.onrender.com
+          VITE_SOCKET_URL: https://pulsework-ai-backend.onrender.com
