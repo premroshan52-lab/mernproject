@@ -3,27 +3,57 @@ import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import logger from "../utils/logger.js";
 
+
+// Cookie configuration
+const isLocal = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
+    .test(process.env.CLIENT_URL || "");
+
+const cookieOptions = {
+    httpOnly: true,
+    secure: !isLocal && process.env.NODE_ENV === "production",
+    sameSite: isLocal ? "lax" : (
+        process.env.NODE_ENV === "production" ? "none" : "lax"
+    ),
+    path: "/"
+};
+
+
 // Register
 export const registerStudent = async (req, res, next) => {
 
     try {
 
-        const { name, email, password, department, age } = req.body;
+        const {
+            name,
+            email,
+            password,
+            department,
+            age
+        } = req.body;
 
-        if (!name || !email || !password) {
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            !password
+        ) {
             return res.status(400).json({
                 message: "All required fields must be filled"
             });
         }
 
-        if (typeof password !== "string" || password.length < 8) {
+        if (password.length < 8) {
             return res.status(400).json({
                 message: "Password must contain at least 8 characters"
             });
         }
 
+        const normalizedEmail = email.trim().toLowerCase();
+
         const existingUser = await Student.findOne({
-            email: email.trim().toLowerCase()
+            email: normalizedEmail
         });
 
         if (existingUser) {
@@ -35,15 +65,19 @@ export const registerStudent = async (req, res, next) => {
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const student = await Student.create({
-            name,
-            email,
+            name: name.trim(),
+            email: normalizedEmail,
             password: hashedPassword,
             department,
             age,
             role: "user"
         });
 
-        res.status(201).json({
+        logger.info("Student registered successfully", {
+            studentId: student._id
+        });
+
+        return res.status(201).json({
             message: "Registration successful!",
             user: {
                 id: student._id,
@@ -66,7 +100,12 @@ export const loginStudent = async (req, res, next) => {
 
         const { email, password } = req.body;
 
-        if (!email || !password) {
+        if (
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            !password
+        ) {
             return res.status(400).json({
                 message: "Email and password are required"
             });
@@ -76,40 +115,70 @@ export const loginStudent = async (req, res, next) => {
             email: email.trim().toLowerCase()
         }).select("+password");
 
+        // Check student
         if (!student) {
+
+            logger.warn("Login rejected: Student not found");
+
             return res.status(401).json({
                 message: "Invalid email or password"
             });
         }
 
+        // Prevent bcrypt undefined error
+        if (
+            typeof student.password !== "string" ||
+            !student.password
+        ) {
+
+            logger.error("Password hash missing", {
+                studentId: student._id
+            });
+
+            return res.status(401).json({
+                message: "Invalid email or password"
+            });
+        }
+
+        // Compare password
         const isMatch = await bcrypt.compare(
             password,
             student.password
         );
 
         if (!isMatch) {
+
+            logger.warn("Login rejected: Invalid password");
+
             return res.status(401).json({
                 message: "Invalid email or password"
             });
         }
 
+        // Generate JWT
         const token = jwt.sign(
             {
                 id: student._id,
                 role: student.role
             },
             process.env.JWT_SECRET,
-            { expiresIn: "1d" }
+            {
+                expiresIn: "1d",
+                algorithm: "HS256"
+            }
         );
 
+        // Store JWT in HttpOnly cookie
         res.cookie("token", token, {
-            httpOnly: true,
-            secure: true,
-            sameSite: "none",
+            ...cookieOptions,
             maxAge: 24 * 60 * 60 * 1000
         });
 
-        res.status(200).json({
+        logger.info("Student logged in successfully", {
+            studentId: student._id
+        });
+
+        return res.status(200).json({
             message: "Login successful!",
             user: {
                 id: student._id,
@@ -130,18 +199,16 @@ export const getAllStudents = async (req, res, next) => {
 
     try {
 
-        const students = await Student.find();
+        const students = await Student.find()
+            .select("-password");
 
-        logger.info("All students fetched")
-        res.status(200).json(students);
+        logger.info("All students fetched");
+
+        return res.status(200).json(students);
 
     } catch (error) {
         next(error);
     }
-logger.info("Student logged in",{
-    studentId:Student._id,
-    email:Student.email
-})
 };
 
 
@@ -150,7 +217,9 @@ export const getStudentById = async (req, res, next) => {
 
     try {
 
-        const student = await Student.findById(req.params.id);
+        const student = await Student.findById(
+            req.params.id
+        ).select("-password");
 
         if (!student) {
             return res.status(404).json({
@@ -158,7 +227,7 @@ export const getStudentById = async (req, res, next) => {
             });
         }
 
-        res.status(200).json(student);
+        return res.status(200).json(student);
 
     } catch (error) {
         next(error);
@@ -171,20 +240,44 @@ export const createStudent = async (req, res, next) => {
 
     try {
 
-        const { name, email, password, department, age } = req.body;
+        const {
+            name,
+            email,
+            password,
+            department,
+            age
+        } = req.body;
 
-        if (!name || !email || typeof password !== "string" ||
-            password.length < 8) {
+        if (
+            typeof name !== "string" ||
+            !name.trim() ||
+            typeof email !== "string" ||
+            !email.trim() ||
+            typeof password !== "string" ||
+            password.length < 8
+        ) {
             return res.status(400).json({
                 message: "Valid name, email and password are required"
+            });
+        }
+
+        const normalizedEmail = email.trim().toLowerCase();
+
+        const existingUser = await Student.findOne({
+            email: normalizedEmail
+        });
+
+        if (existingUser) {
+            return res.status(409).json({
+                message: "User already exists"
             });
         }
 
         const hashedPassword = await bcrypt.hash(password, 10);
 
         const student = await Student.create({
-            name,
-            email,
+            name: name.trim(),
+            email: normalizedEmail,
             password: hashedPassword,
             department,
             age,
@@ -192,9 +285,14 @@ export const createStudent = async (req, res, next) => {
         });
 
         const result = student.toObject();
+
         delete result.password;
 
-        res.status(201).json({
+        logger.info("Student created successfully", {
+            studentId: student._id
+        });
+
+        return res.status(201).json({
             message: "Student created successfully",
             student: result
         });
@@ -212,14 +310,39 @@ export const updateStudentById = async (req, res, next) => {
 
         const { name, email, department, age } = req.body;
 
+        const updates = {};
+
+        if (name !== undefined) {
+            updates.name = name;
+        }
+
+        if (email !== undefined) {
+
+            if (typeof email !== "string" || !email.trim()) {
+                return res.status(400).json({
+                    message: "Invalid email"
+                });
+            }
+
+            updates.email = email.trim().toLowerCase();
+        }
+
+        if (department !== undefined) {
+            updates.department = department;
+        }
+
+        if (age !== undefined) {
+            updates.age = age;
+        }
+
         const student = await Student.findByIdAndUpdate(
             req.params.id,
-            { name, email, department, age },
+            updates,
             {
                 new: true,
                 runValidators: true
             }
-        );
+        ).select("-password");
 
         if (!student) {
             return res.status(404).json({
@@ -227,7 +350,11 @@ export const updateStudentById = async (req, res, next) => {
             });
         }
 
-        res.status(200).json({
+        logger.info("Student updated successfully", {
+            studentId: student._id
+        });
+
+        return res.status(200).json({
             message: "Student updated successfully",
             student
         });
@@ -253,7 +380,11 @@ export const deleteStudentById = async (req, res, next) => {
             });
         }
 
-        res.status(200).json({
+        logger.info("Student deleted successfully", {
+            studentId: student._id
+        });
+
+        return res.status(200).json({
             message: "Student deleted successfully"
         });
 
@@ -266,7 +397,7 @@ export const deleteStudentById = async (req, res, next) => {
 // Current logged-in user
 export const getProfile = (req, res) => {
 
-    res.status(200).json({
+    return res.status(200).json({
         message: "Profile accessed successfully",
         user: req.user
     });
@@ -276,13 +407,11 @@ export const getProfile = (req, res) => {
 // Logout
 export const logoutStudent = (req, res) => {
 
-    res.clearCookie("token", {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "strict"
-    });
+    res.clearCookie("token", cookieOptions);
 
-    res.status(200).json({
+    logger.info("Student logged out successfully");
+
+    return res.status(200).json({
         message: "Logout successful!"
     });
 };

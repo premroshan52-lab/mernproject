@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import helmet from "helmet";
 import cors from "cors";
@@ -9,16 +10,27 @@ import errorHandler from "./middleware/errorHandler.js";
 
 const app = express();
 
+// Allowed frontend URLs
+const allowedOrigins = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "https://mernproject-gold-nine.vercel.app",
+    process.env.CLIENT_URL
+].filter(Boolean);
+
+// CORS middleware
+app.use(cors({
+    origin: allowedOrigins,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"]
+}));
+
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(helmet());
 app.use(cookieParser());
-
-app.use(cors({
-    origin: process.env.CLIENT_URL,
-    credentials: true
-}));
 
 // Home route
 app.get("/", (req, res) => {
@@ -32,12 +44,14 @@ app.get("/api/student", (req, res) => {
     });
 });
 
+// Health check
 app.get("/health", (req, res) => {
     res.status(200).json({
         success: true,
         message: "Backend is healthy and running"
     });
 });
+
 // Student API routes
 app.use("/api/students", studentRouter);
 
